@@ -51,19 +51,52 @@ val libName = "myLibrary"
 group = "com.myDomain"
 
 // The location of your sketchbook folder. The sketchbook folder holds your installed
-// libraries, tools, and modes. It is needed if you:
+// libraries, tools, and modes. It is taken from Processing's preferences.txt when available.
+// It is needed if you:
 // 1. wish to copy the library to the Processing sketchbook, which installs the library locally
 // 2. have Processing library dependencies
-// Depending on your OS, the code below should set the correct location, if you are using a Mac,
-// Windows, or Linux machine.
+// If Processing has not been configured, the location is inferred from your OS.
 // If you run the Gradle task deployToProcessingSketchbook, and you do not see your library
 // listed as a contributed library, then one possible cause could be the sketchbook location
 // is wrong. You can check the sketchbook location in your Processing application preferences.
-var sketchbookLocation = ""
 val userHome = System.getProperty("user.home")
 val currentOS = OperatingSystem.current()
-if(currentOS.isMacOsX) {
-    sketchbookLocation = if (File("$userHome/Documents/Processing/sketchbook").isDirectory) {
+
+fun processingPreferencesFile(): File? {
+    val settingsDirs = if (currentOS.isMacOsX) {
+        listOf(File(userHome, "Library/Processing"))
+    } else if (currentOS.isWindows) {
+        listOfNotNull(
+            System.getenv("APPDATA")?.takeIf { it.isNotBlank() },
+            System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+        ).map { File(it, "Processing") }
+    } else {
+        val dirs = mutableListOf<File>()
+        System.getenv("SNAP_USER_COMMON")?.takeIf { it.isNotBlank() }?.let { dirs += File(it, "processing") }
+        System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }?.let { dirs += File(it, "processing") }
+        dirs += File(userHome, ".config/processing")
+        dirs
+    }
+    return settingsDirs.map { File(it, "preferences.txt") }.firstOrNull { it.isFile }
+}
+
+fun readProcessingSketchbookLocation(): String? {
+    val preferencesFile = processingPreferencesFile() ?: return null
+    var location: String? = null
+    preferencesFile.forEachLine(Charsets.UTF_8) { line ->
+        val trimmed = line.trim().removePrefix("\uFEFF")
+        if (trimmed.isEmpty() || trimmed.startsWith("#")) return@forEachLine
+        val equals = trimmed.indexOf('=')
+        if (equals < 0) return@forEachLine
+        if (trimmed.substring(0, equals).trim() == "sketchbook.path.four") {
+            location = trimmed.substring(equals + 1).trim().replace('\\', '/').ifEmpty { null }
+        }
+    }
+    return location
+}
+
+var sketchbookLocation = runCatching { readProcessingSketchbookLocation() }.getOrNull() ?: if(currentOS.isMacOsX) {
+    if (File("$userHome/Documents/Processing/sketchbook").isDirectory) {
         "$userHome/Documents/Processing/sketchbook"
     } else {
         "$userHome/Documents/Processing"
@@ -74,13 +107,13 @@ if(currentOS.isMacOsX) {
     } else {
         "$userHome/Documents"
     }
-    sketchbookLocation = if (File(docsFolder,"Processing/sketchbook").isDirectory) {
+    if (File(docsFolder,"Processing/sketchbook").isDirectory) {
         "$docsFolder/Processing/sketchbook"
     } else {
         "$docsFolder/Processing"
     }
 } else {
-    sketchbookLocation = "$userHome/sketchbook"
+    "$userHome/sketchbook"
 }
 // If you need to set the sketchbook location manually, uncomment out the following
 // line and set sketchbookLocation to the correct location
