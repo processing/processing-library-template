@@ -65,8 +65,9 @@ those sections for [resolving dependencies](#resolving-dependencies).
     notation. For example, if your website is "myDomain.com", your group ID would be 
     "com.myDomain". This group id should match the group id discussed in 
     section [Developing the library](#developing-the-library).
-3.  The `sketchbookLocation` is determined programmatically by your operation system, and is
-    where your Processing `sketchbook` folder is. This folder contains your installed libraries.
+3.  The `sketchbookLocation` is read from Processing's `preferences.txt`, and is
+    where your Processing `sketchbook` folder is. If Processing's preferences are not available,
+    the location is determined programmatically by your operating system. This folder contains your installed libraries.
     It is needed if you:
 
     1. wish to copy the library to the Processing sketchbook, which installs the library locally
